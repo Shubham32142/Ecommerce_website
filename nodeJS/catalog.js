@@ -1,0 +1,65 @@
+export const catalog = [
+  [
+    "Forma Wireless Headphones",
+    "Tech",
+    189,
+    "Soft ivory cushions and a brushed silver finish. Over-ear Bluetooth headphones for long listening sessions.",
+  ],
+  [
+    "Trail Rolltop Backpack",
+    "Bags",
+    84,
+    "A bright orange daypack with adjustable straps, side pockets and a fold-over top.",
+  ],
+  [
+    "Frame Compact Camera",
+    "Tech",
+    349,
+    "A pocket-sized digital camera with tactile controls and a textured grip.",
+  ],
+  [
+    "Pace Retro Runner",
+    "Style",
+    115,
+    "Breathable cream mesh with suede overlays and a gum rubber sole. Sample size US 9.",
+  ],
+  [
+    "Moss Table Lamp",
+    "Home",
+    76,
+    "A rounded shade and matte sage base cast a warm pool of light on your desk.",
+  ],
+  [
+    "Noir Sunglasses",
+    "Style",
+    59,
+    "Glossy black frames with a bold rectangular silhouette and smoke lenses.",
+  ],
+  [
+    "Transit Weekender",
+    "Bags",
+    98,
+    "Navy canvas, reinforced handles and a detachable shoulder strap for short trips.",
+  ],
+  [
+    "Echo Mini Speaker",
+    "Tech",
+    69,
+    "Compact wireless audio wrapped in woven fabric, with a handy carrying loop.",
+  ],
+  [
+    "Studio Mug",
+    "Home",
+    24,
+    "Glossy cobalt stoneware with a generous curved handle. Holds 350 ml.",
+  ],
+].map(([title, category, price, description], tile) => ({
+  _id: (tile + 1).toString().padStart(24, "0"),
+  title,
+  category,
+  price,
+  description,
+  tile,
+  images: ["/catalog.png"],
+  rating: [4.9, 4.8, 4.7, 4.8, 4.9, 4.6, 4.8, 4.7, 4.9][tile],
+}));

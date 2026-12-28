@@ -1,53 +1,101 @@
-import { useSelector, useDispatch } from "react-redux";
-import { clearCart, updateItemQuantity } from "./cartSlice";
-import CartItem from "./CartItem";
-import "./Cart.css";
-import { useNavigate } from "react-router-dom";
-
-function Cart() {
-  const navigate = useNavigate();
-  const cartItems = useSelector((state) => state.cart.items);
-  const totalAmount = useSelector((state) => state.cart.totalAmount);
-  const totalQuantity = useSelector((state) => state.cart.totalQuantity);
-  const dispatch = useDispatch();
-
-  function navigation() {
-    navigate(-1);
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { change } from "./cartSlice";
+import { Photo, Price, Icon } from "./UI";
+import { useState } from "react";
+export default function Cart() {
+  const items = useSelector((s) => s.cart.items),
+    dispatch = useDispatch(),
+    { products } = useOutletContext();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [params] = useSearchParams();
+  const lines = items.map((i) => ({
+    ...i,
+    p: products.find((p) => p._id === i.id),
+  }));
+  const total = lines.reduce(
+    (sum, i) => sum + Math.round((i.p?.price || 0) * 100) * i.quantity,
+    0,
+  );
+  async function pay() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.url) {
+        setError(result.message || "Checkout unavailable.");
+        setBusy(false);
+        return;
+      }
+      sessionStorage.setItem(result.id, JSON.stringify(items));
+      location.assign(result.url);
+    } catch {
+      setBusy(false);
+      setError("Checkout unavailable. Please try again.");
+    }
   }
-
-  const handleUpdateQuantity = (id, newQuantity) => {
-    if (newQuantity < 1) return; // Prevent quantity from going below 1
-    dispatch(updateItemQuantity({ id, quantity: newQuantity }));
-  };
-
-  const handleCheckout = () => {
-    navigate("/checkout");
-  };
-
   return (
-    <div className="cart-container">
-      <h2>Your Cart</h2>
-      {totalQuantity === 0 ? (
-        <p>Your cart is empty!</p>
+    <section>
+      <Link to="/">← Continue shopping</Link>
+      <h1>Shopping bag</h1>
+      {params.has("cancelled") && <p>Checkout canceled. Your bag is saved.</p>}
+      {!items.length ? (
+        <p>Your bag is empty.</p>
       ) : (
-        <div>
-          {cartItems.map((item) => (
-            <CartItem
-              key={item.id}
-              item={item}
-              updateQuantity={handleUpdateQuantity}
-            />
+        <>
+          {lines.map(({ id, p, quantity }) => (
+            <div className="line" key={id}>
+              {p && <Photo p={p} />}
+              <div>
+                {p?.title || "Unavailable"}
+                <button
+                  className="remove"
+                  disabled={busy}
+                  onClick={() => dispatch(change({ id, by: -quantity }))}
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="row">
+                <button
+                  aria-label="Decrease quantity"
+                  disabled={busy}
+                  onClick={() => dispatch(change({ id, by: -1 }))}
+                >
+                  −
+                </button>
+                {quantity}
+                <button
+                  aria-label="Increase quantity"
+                  disabled={busy || quantity === 99}
+                  onClick={() => dispatch(change({ id, by: 1 }))}
+                >
+                  +
+                </button>
+              </div>
+              {p && <Price value={p.price * quantity} />}
+            </div>
           ))}
-          <h3>Total Amount: ${totalAmount.toFixed(2)}</h3>
-          <button onClick={() => dispatch(clearCart())}>Clear Cart</button>
-          <button onClick={handleCheckout} className="checkout-button">
-            Checkout
+          <div className="bar">
+            <h2>Subtotal</h2>
+            <Price value={total / 100} />
+          </div>
+          <button
+            className="primary"
+            disabled={busy || lines.some((i) => !i.p)}
+            onClick={pay}
+          >
+            {busy ? "Opening checkout…" : "Checkout with Stripe"}
+            <Icon name="arrow" />
           </button>
-        </div>
+          {error && <p role="alert">{error}</p>}
+        </>
       )}
-      <button onClick={navigation}>Back</button>
-    </div>
+    </section>
   );
 }
-
-export default Cart;
