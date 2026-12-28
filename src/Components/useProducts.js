@@ -1,33 +1,21 @@
-import { useState, useEffect } from "react";
-
-function useProducts() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
+import { useEffect, useState } from "react";
+export default function useProducts() {
+  const [state, set] = useState({ loading: true, products: [] });
   useEffect(() => {
-    async function fetchProducts() {
-      try {
-        const response = await fetch("https://ecommerce-website-backend-v5x2.onrender.com/api/allProducts");
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const result = await response.json();
-        console.log("Fetched products:", result);
-        setProducts(result.products);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchProducts();
+    const controller = new AbortController();
+    fetch("/api/allProducts", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then(({ products }) => {
+        if (!Array.isArray(products)) throw Error();
+        set({ products });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) set({ error: true, products: [] });
+      });
+    return () => controller.abort();
   }, []);
-
-  return { products, loading, error };
+  return state;
 }
-
-export default useProducts;

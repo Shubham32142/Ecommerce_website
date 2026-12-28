@@ -1,62 +1,134 @@
-import "./ProductList.css";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import useProducts from "./useProducts.js";
-import { selectSearchInput } from "./cartSlice";
-
-function ProductList() {
-  const { products, loading, error } = useProducts();
-  const searchInput = useSelector(selectSearchInput);
-
-  if (loading) return <p>Loading....</p>;
-  if (error) return <p>Error: {error}</p>;
-
-  const ratingStars = (ratings) => {
-    const stars = [];
-    for (let i = 0; i < 5; i++) {
-      stars.push(i < ratings ? "⭐" : "☆");
-    }
-    return stars.join(" ");
-  };
-
-  const filteredProducts = Array.isArray(products)
-    ? products.filter((product) => {
-        if (!searchInput) return true; // Return all products if search input is empty
-        return product.title && typeof product.title === "string"
-          ? product.title
-              .toLowerCase()
-              .trim()
-              .includes(searchInput.toLowerCase().trim())
-          : false;
-      })
-    : [];
-
+import { Icon, Photo, Save, Add, Price } from "./UI";
+export default function ProductList() {
+  const { products } = useOutletContext(),
+    saved = useSelector((s) => s.cart.saved);
+  const [params, set] = useSearchParams();
+  const q = params.get("q") || "",
+    category = params.get("category"),
+    sort = params.get("sort"),
+    favorites = params.has("saved");
+  function filter(key, value) {
+    const next = new URLSearchParams(params);
+    if (key !== "limit") next.delete("limit");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    set(next);
+  }
+  const list = products.filter(
+    (p) =>
+      (!favorites || saved.includes(p._id)) &&
+      (!category || category === p.category) &&
+      (p.title + " " + (p.category || ""))
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()),
+  );
+  if (sort === "low") list.sort((a, b) => a.price - b.price);
+  if (sort === "high") list.sort((a, b) => b.price - a.price);
+  if (sort === "new") list.sort((a, b) => b._id.localeCompare(a._id));
+  const categories = [
+    ...new Set(products.map((p) => p.category).filter(Boolean)),
+  ];
+  const limit = Math.max(
+    24,
+    Math.min(list.length, Number(params.get("limit")) || 24),
+  );
+  const hero = products.find((p) => p.tile === 0);
   return (
     <>
-      <div className="container1">
-        <h1 id="products">Our Products</h1>
-        <div className="products-container">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((product) => (
-              <div key={product._id}>
-                <Link to={`/products/${product._id}`} className="productLink">
-                  {" "}
-                  {/* Use product._id */}
-                  <img src={product.images} alt={product.title} />
-                  <h2>{product.title}</h2>
-                  <h3 className="product-rating">
-                    Ratings: {ratingStars(product.rating)}
-                  </h3>
-                </Link>
-              </div>
-            ))
-          ) : (
-            <p>No products found.</p>
-          )}
+      {hero && !q && !favorites && sort !== "new" && (
+        <div className="hero">
+          <small>Audio spotlight</small>
+          <h1>
+            Sound, in
+            <br />
+            full color.
+          </h1>
+          <Link className="primary" to={"/products/" + hero._id}>
+            Shop headphones <Icon name="arrow" />
+          </Link>
         </div>
+      )}
+      <div className="bar">
+        <h2>
+          {favorites
+            ? "Saved items"
+            : q
+              ? "Search results"
+              : sort === "new"
+                ? "New arrivals"
+                : "Shop the collection"}
+        </h2>
+        <label className="sort">
+          <Icon name="sort" />
+          <select
+            aria-label="Sort products"
+            value={sort || ""}
+            onChange={(e) => filter("sort", e.target.value)}
+          >
+            <option value="">Featured</option>
+            <option value="new">Newest</option>
+            <option value="low">Price: low to high</option>
+            <option value="high">Price: high to low</option>
+          </select>
+        </label>
       </div>
+      <div className="filters">
+        {["", ...categories.slice(0, 4)].map((c) => (
+          <button
+            key={c}
+            aria-pressed={(category || "") === c}
+            onClick={() => filter("category", c)}
+          >
+            {c || "All products"}
+          </button>
+        ))}
+        {categories.length > 4 && (
+          <select
+            aria-label="More categories"
+            value={categories.slice(4).includes(category) ? category : ""}
+            onChange={(e) => filter("category", e.target.value)}
+          >
+            <option value="">More categories</option>
+            {categories
+              .slice(4)
+              .sort()
+              .map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+          </select>
+        )}
+      </div>
+      <div className="grid">
+        {list.slice(0, limit).map((p) => (
+          <article key={p._id}>
+            <Link to={"/products/" + p._id}>
+              <Photo p={p} />
+              <h3>{p.title}</h3>
+              <Price value={p.price} /> <span>★ {p.rating}</span>
+            </Link>
+            <Save id={p._id} />
+            <Add p={p} />
+          </article>
+        ))}
+      </div>
+      {list.length > limit && (
+        <button
+          className="primary more"
+          onClick={() => filter("limit", String(limit + 24))}
+        >
+          Show more ({list.length - limit} remaining)
+        </button>
+      )}
+      {!list.length && (
+        <section>
+          <h2>{favorites ? "No saved items here" : "No products found"}</h2>
+          <Link className="primary" to="/">
+            Browse all products
+          </Link>
+        </section>
+      )}
     </>
   );
 }
-
-export default ProductList;
