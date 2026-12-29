@@ -1,5 +1,13 @@
-import { defineConfig } from "vite";
-export default defineConfig({
-  esbuild: { jsx: "automatic" },
-  server: { proxy: { "/api": process.env.VITE_API_BASE_URL ||"http://127.0.0.1:4000" } },
+import { defineConfig, loadEnv } from "vite";
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  return {
+    esbuild: { jsx: "automatic" },
+    server: {
+      proxy: {
+        "/api": env.VITE_API_BASE_URL || "http://127.0.0.1:4000",
+      },
+    },
+  };
 });
